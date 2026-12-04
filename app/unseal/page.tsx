@@ -8,6 +8,23 @@ import { decodeCompositeKey } from "pkg/encoding";
 import { decrypt } from "pkg/encryption";
 import Link from "next/link";
 import { ErrorMessage } from "@components/error";
+import { PASSWORD_KEY_VERSION } from "pkg/constants";
+
+type Loaded = {
+  compositeKey: string;
+  iv: string;
+  encrypted: string;
+  remainingReads: number | null;
+  salt: string | null;
+};
+
+function isPasswordLink(compositeKey: string): boolean {
+  try {
+    return decodeCompositeKey(compositeKey).version === PASSWORD_KEY_VERSION;
+  } catch {
+    return false;
+  }
+}
 
 export default function Unseal() {
   const [compositeKey, setCompositeKey] = useState<string>("");
@@ -22,6 +39,11 @@ export default function Unseal() {
   const [remainingReads, setRemainingReads] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [password, setPassword] = useState("");
+  // Loading the secret consumes a read, so keep it around to allow retrying a wrong password.
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const cached = loaded?.compositeKey === compositeKey ? loaded : null;
+  const passwordRequired = isPasswordLink(compositeKey) || Boolean(cached?.salt);
 
   const onSubmit = async () => {
     try {
@@ -34,18 +56,35 @@ export default function Unseal() {
       }
 
       const { id, encryptionKey, version } = decodeCompositeKey(compositeKey);
-      const res = await fetch(`/api/v1/load?id=${id}`);
-      if (!res.ok) {
-        throw new Error(await res.text());
+      let json = cached;
+      if (!json) {
+        const res = await fetch(`/api/v1/load?id=${id}`);
+        if (!res.ok) {
+          throw new Error(await res.text());
+        }
+        json = { ...((await res.json()) as Omit<Loaded, "compositeKey">), compositeKey };
+        setLoaded(json);
       }
-      const json = (await res.json()) as {
-        iv: string;
-        encrypted: string;
-        remainingReads: number | null;
-      };
       setRemainingReads(json.remainingReads);
 
-      const decrypted = await decrypt(json.encrypted, encryptionKey, json.iv, version);
+      if (version === PASSWORD_KEY_VERSION && !json.salt) {
+        throw new Error("Password protection data is missing for this document.");
+      }
+      if (json.salt && !password) {
+        throw new Error("This document is password protected. Please enter the password.");
+      }
+      const decrypted = await decrypt(
+        json.encrypted,
+        encryptionKey,
+        json.iv,
+        version,
+        json.salt ? { password, salt: json.salt } : undefined,
+      ).catch((e) => {
+        if (json?.salt) {
+          throw new Error("Wrong password.");
+        }
+        throw e;
+      });
 
       setText(decrypted);
     } catch (e) {
@@ -142,6 +181,23 @@ export default function Unseal() {
               onChange={(e) => setCompositeKey(e.target.value)}
             />
           </div>
+
+          {passwordRequired ? (
+            <div className="px-3 py-2 mt-4 border rounded border-zinc-600 focus-within:border-zinc-100/80 focus-within:ring-0 ">
+              <label htmlFor="password" className="block text-xs font-medium text-zinc-100">
+                PASSWORD
+              </label>
+              <input
+                type="password"
+                name="password"
+                id="password"
+                autoComplete="off"
+                className="w-full p-0 text-base bg-transparent border-0 appearance-none text-zinc-100 placeholder-zinc-500 focus:ring-0 sm:text-sm"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          ) : null}
 
           <button
             type="submit"

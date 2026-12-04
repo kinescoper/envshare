@@ -7,11 +7,13 @@ type Request = {
   ttl?: number;
   reads: number;
   iv: string;
+  // only set for password protected secrets, the password itself never leaves the client
+  salt?: string;
 };
 
 const redis = Redis.fromEnv();
 export default async function handler(req: NextRequest) {
-  const { encrypted, ttl, reads, iv } = (await req.json()) as Request;
+  const { encrypted, ttl, reads, iv, salt } = (await req.json()) as Request;
 
   const id = generateId();
   const key = ["envshare", id].join(":");
@@ -22,6 +24,7 @@ export default async function handler(req: NextRequest) {
     remainingReads: reads > 0 ? reads : null,
     encrypted,
     iv,
+    ...(salt ? { salt } : {}),
   });
   if (ttl) {
     tx.expire(key, ttl);

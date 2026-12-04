@@ -6,11 +6,12 @@ import { Title } from "@components/title";
 import { encrypt } from "pkg/encryption";
 import { ErrorMessage } from "@components/error";
 import { encodeCompositeKey } from "pkg/encoding";
-import { LATEST_KEY_VERSION } from "pkg/constants";
+import { LATEST_KEY_VERSION, PASSWORD_KEY_VERSION } from "pkg/constants";
 
 export default function Home() {
   const [text, setText] = useState("");
   const [reads, setReads] = useState(999);
+  const [password, setPassword] = useState("");
 
   const [ttl, setTtl] = useState(7);
   const [ttlMultiplier, setTtlMultiplier] = useState(60 * 60 * 24);
@@ -26,7 +27,7 @@ export default function Home() {
       setLink("");
       setLoading(true);
 
-      const { encrypted, iv, key } = await encrypt(text);
+      const { encrypted, iv, key, salt } = await encrypt(text, password || undefined);
 
       const { id } = (await fetch("/api/v1/store", {
         method: "POST",
@@ -35,10 +36,11 @@ export default function Home() {
           reads,
           encrypted: toBase58(encrypted),
           iv: toBase58(iv),
+          salt: salt ? toBase58(salt) : undefined,
         }),
       }).then((r) => r.json())) as { id: string };
 
-      const compositeKey = encodeCompositeKey(LATEST_KEY_VERSION, id, key);
+      const compositeKey = encodeCompositeKey(salt ? PASSWORD_KEY_VERSION : LATEST_KEY_VERSION, id, key);
 
       const url = new URL(window.location.href);
       url.pathname = "/unseal";
@@ -60,6 +62,11 @@ export default function Home() {
       {link ? (
         <div className="flex flex-col items-center justify-center w-full h-full mt-8 md:mt-16 xl:mt-32">
           <Title>Share this link with others</Title>
+          {password ? (
+            <p className="mt-4 text-sm text-center text-zinc-400">
+              This secret is password protected. Share the password separately, it is not part of the link.
+            </p>
+          ) : null}
           <div className="relative flex items-stretch flex-grow mt-16 focus-within:z-10">
             <pre className="px-4 py-3 font-mono text-center bg-transparent border rounded border-zinc-600 focus:border-zinc-100/80 focus:ring-0 sm:text-sm text-zinc-100">
               {link}
@@ -188,6 +195,20 @@ export default function Home() {
               </div>
             </div>
           </div>
+          <div className="w-full h-16 px-3 py-2 mt-4 duration-150 border rounded hover:border-zinc-100/80 border-zinc-600 focus-within:border-zinc-100/80 focus-within:ring-0 ">
+            <label htmlFor="password" className="block text-xs font-medium text-zinc-100">
+              PASSWORD (OPTIONAL)
+            </label>
+            <input
+              type="password"
+              name="password"
+              id="password"
+              autoComplete="new-password"
+              className="w-full p-0 text-base bg-transparent border-0 appearance-none text-zinc-100 placeholder-zinc-500 focus:ring-0 sm:text-sm"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
           <button
             type="submit"
             disabled={loading || text.length <= 0}
@@ -212,6 +233,12 @@ export default function Home() {
                 <p>
                   <span className="font-semibold text-zinc-400">TTL:</span> You can add a TTL (time to live) to the
                   data, to automatically delete it after a certain amount of time. 0 means no TTL.
+                </p>
+              </li>
+              <li>
+                <p>
+                  <span className="font-semibold text-zinc-400">Password:</span> Optional. If set, the link alone is not
+                  enough to decrypt the data. Share the password separately, it is never sent to the server.
                 </p>
               </li>
               <p>
