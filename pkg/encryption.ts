@@ -1,4 +1,5 @@
 import { fromBase58 } from "../util/base58";
+import { PBKDF2_ITERATIONS } from "./constants";
 
 export async function generateKey() {
   return await crypto.subtle.generateKey(
@@ -11,8 +12,48 @@ export async function generateKey() {
   );
 }
 
-export async function encrypt(text: string): Promise<{ encrypted: Uint8Array; iv: Uint8Array; key: Uint8Array }> {
+/**
+ * Combines the key from the url with a key derived from the password, so both are required to decrypt.
+ */
+async function derivePasswordKey(keyData: Uint8Array, password: string, salt: Uint8Array): Promise<CryptoKey> {
+  const passwordKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, [
+    "deriveBits",
+  ]);
+  const passwordBits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    passwordKey,
+    256,
+  );
+
+  const ikm = await crypto.subtle.importKey(
+    "raw",
+    new Uint8Array([...keyData, ...new Uint8Array(passwordBits)]),
+    "HKDF",
+    false,
+    ["deriveKey"],
+  );
+  return await crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt, info: new TextEncoder().encode("envshare-password") },
+    ikm,
+    { name: "AES-GCM", length: 128 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+export async function encrypt(
+  text: string,
+  password?: string,
+): Promise<{ encrypted: Uint8Array; iv: Uint8Array; key: Uint8Array; salt?: Uint8Array }> {
   const key = await generateKey();
+  const exportedKey = new Uint8Array(await crypto.subtle.exportKey("raw", key));
+
+  let salt: Uint8Array | undefined;
+  let encryptionKey = key;
+  if (password) {
+    salt = crypto.getRandomValues(new Uint8Array(16));
+    encryptionKey = await derivePasswordKey(exportedKey, password, salt);
+  }
 
   const iv = crypto.getRandomValues(new Uint8Array(16));
 
@@ -21,22 +62,30 @@ export async function encrypt(text: string): Promise<{ encrypted: Uint8Array; iv
       name: "AES-GCM",
       iv,
     },
-    key,
+    encryptionKey,
     new TextEncoder().encode(text),
   );
 
-  const exportedKey = await crypto.subtle.exportKey("raw", key);
   return {
     encrypted: new Uint8Array(encryptedBuffer),
-    key: new Uint8Array(exportedKey),
+    key: exportedKey,
     iv,
+    salt,
   };
 }
 
-export async function decrypt(encrypted: string, keyData: Uint8Array, iv: string, keyVersion: number): Promise<string> {
+export async function decrypt(
+  encrypted: string,
+  keyData: Uint8Array,
+  iv: string,
+  keyVersion: number,
+  passwordProtection?: { password: string; salt: string },
+): Promise<string> {
   const algorithm = keyVersion === 1 ? "AES-CBC" : "AES-GCM";
 
-  const key = await crypto.subtle.importKey("raw", keyData, { name: algorithm, length: 128 }, false, ["decrypt"]);
+  const key = passwordProtection
+    ? await derivePasswordKey(keyData, passwordProtection.password, fromBase58(passwordProtection.salt))
+    : await crypto.subtle.importKey("raw", keyData, { name: algorithm, length: 128 }, false, ["decrypt"]);
 
   const decrypted = await crypto.subtle.decrypt(
     {

@@ -19,7 +19,7 @@ export function decodeCompositeKey(compositeKey: string): { id: string; encrypti
   const decoded = fromBase58(compositeKey);
   const version = decoded.at(0);
 
-  if (version === 1 || version === 2) {
+  if (version === 1 || version === 2 || version === 3) {
     return {
       id: toBase58(decoded.slice(1, 1 + ID_LENGTH)),
       encryptionKey: decoded.slice(1 + ID_LENGTH, 1 + ID_LENGTH + ENCRYPTION_KEY_LENGTH),
