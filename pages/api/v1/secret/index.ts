@@ -21,7 +21,10 @@ export const requestValidation = z.object({
     .nullable()
     .transform((v) => (v ? parseInt(v, 10) : null))
     .refine((v) => v === null || v > 0, "reads must be greater than 0"),
-  secret: z.string().min(1),
+  secret: z
+    .string()
+    .min(1)
+    .max(64 * 1024),
 });
 export const responseValidation = z.union([
   z.object({
