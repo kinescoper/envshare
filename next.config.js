@@ -27,11 +27,11 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
-  experimental: {
-    appDir: true,
-  },
   images: {
-    domains: ["twitter.com", "pbs.twimg.com"],
+    remotePatterns: [
+      { protocol: "https", hostname: "twitter.com" },
+      { protocol: "https", hostname: "pbs.twimg.com" },
+    ],
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

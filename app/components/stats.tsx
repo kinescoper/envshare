@@ -9,7 +9,8 @@ export const Stats = asyncComponent(async () => {
     .get("envshare:metrics:reads")
     .get("envshare:metrics:writes")
     .exec<[number, number]>();
-  const stars = await fetch("https://api.github.com/repos/chronark/envshare")
+  // fetch is no longer cached by default since Next.js 15, GitHub rate limits unauthenticated requests
+  const stars = await fetch("https://api.github.com/repos/chronark/envshare", { next: { revalidate: 3600 } })
     .then((res) => res.json())
     .then((json) => json.stargazers_count as number);
 

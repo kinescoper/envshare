@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { fromBase58, toBase58 } from "../util/base58";
 
 beforeAll(() => {
-  global.crypto = crypto.webcrypto;
+  global.crypto = crypto.webcrypto as unknown as Crypto;
 });
 describe("aes", () => {
   it("encrypts and decrypts correctly", async () => {
