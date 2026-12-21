@@ -21,7 +21,7 @@ async function derivePasswordKey(keyData: Uint8Array, password: string, salt: Ui
     "deriveBits",
   ]);
   const passwordBits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    { name: "PBKDF2", salt: new Uint8Array(salt), iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
     passwordKey,
     256,
   );
@@ -34,7 +34,7 @@ async function derivePasswordKey(keyData: Uint8Array, password: string, salt: Ui
     ["deriveKey"],
   );
   return await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt, info: new TextEncoder().encode("envshare-password") },
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(salt), info: new TextEncoder().encode("envshare-password") },
     ikm,
     { name: "AES-GCM", length: keyData.length * 8 },
     false,
@@ -87,7 +87,7 @@ export async function decrypt(
 
   const key = passwordProtection
     ? await derivePasswordKey(keyData, passwordProtection.password, fromBase58(passwordProtection.salt))
-    : await crypto.subtle.importKey("raw", keyData, { name: algorithm }, false, ["decrypt"]);
+    : await crypto.subtle.importKey("raw", new Uint8Array(keyData), { name: algorithm }, false, ["decrypt"]);
 
   const decrypted = await crypto.subtle.decrypt(
     {

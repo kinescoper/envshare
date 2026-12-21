@@ -1,10 +1,46 @@
 import "./globals.css";
-import { Inter } from "@next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import Link from "next/link";
 import { Header } from "./header";
 
 import { Analytics } from "@components/analytics";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+
+const title = "Share Environment Variables Securely";
+const subtitle = "EnvShare";
+const baseUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000";
+const ogImage = new URL("/api/v1/og", baseUrl);
+ogImage.searchParams.set("title", title);
+ogImage.searchParams.set("subtitle", subtitle);
+
+export const metadata: Metadata = {
+  metadataBase: new URL(baseUrl),
+  title: "EnvShare",
+  description: subtitle,
+  keywords: ["envshare", "secure", "secrets", "share", "environment", "variables"],
+  robots: "all",
+  other: { title, language: "English", "revisit-after": "7 days" },
+  openGraph: {
+    type: "website",
+    url: baseUrl,
+    title,
+    description: subtitle,
+    images: [{ url: ogImage.toString(), width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description: subtitle,
+    images: [ogImage.toString()],
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#000000",
+};
 
 export default function RootLayout({
   children,
@@ -13,7 +49,6 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <head />
       <body className="relative min-h-screen bg-black bg-gradient-to-tr from-zinc-900/50 to-zinc-700/30">
         {
           // Not everyone will want to host envshare on Vercel, so it makes sense to make this opt-in.

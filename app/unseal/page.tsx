@@ -30,6 +30,8 @@ export default function Unseal() {
   const [compositeKey, setCompositeKey] = useState<string>("");
   useEffect(() => {
     if (typeof window !== "undefined") {
+      // The key only exists in the browser (url fragment), so it can't be part of the server render.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCompositeKey(window.location.hash.replace(/^#/, ""));
     }
   }, []);

@@ -5,7 +5,7 @@ import { generateId } from "./id";
 import crypto from "node:crypto";
 
 beforeAll(() => {
-  global.crypto = crypto.webcrypto;
+  global.crypto = crypto.webcrypto as unknown as Crypto;
 });
 describe("composite key encoding", () => {
   it("encodes and decodes composite keys", async () => {
