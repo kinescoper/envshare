@@ -1,11 +1,11 @@
 import { fromBase58 } from "../util/base58";
-import { PBKDF2_ITERATIONS } from "./constants";
+import { AES_KEY_LENGTH, PBKDF2_ITERATIONS } from "./constants";
 
 export async function generateKey() {
   return await crypto.subtle.generateKey(
     {
       name: "AES-GCM",
-      length: 128,
+      length: AES_KEY_LENGTH,
     },
     true,
     ["encrypt", "decrypt"],
@@ -14,6 +14,7 @@ export async function generateKey() {
 
 /**
  * Combines the key from the url with a key derived from the password, so both are required to decrypt.
+ * The derived key has the same length as the url key, so older 128 bit links keep working.
  */
 async function derivePasswordKey(keyData: Uint8Array, password: string, salt: Uint8Array): Promise<CryptoKey> {
   const passwordKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, [
@@ -35,7 +36,7 @@ async function derivePasswordKey(keyData: Uint8Array, password: string, salt: Ui
   return await crypto.subtle.deriveKey(
     { name: "HKDF", hash: "SHA-256", salt, info: new TextEncoder().encode("envshare-password") },
     ikm,
-    { name: "AES-GCM", length: 128 },
+    { name: "AES-GCM", length: keyData.length * 8 },
     false,
     ["encrypt", "decrypt"],
   );
@@ -55,7 +56,8 @@ export async function encrypt(
     encryptionKey = await derivePasswordKey(exportedKey, password, salt);
   }
 
-  const iv = crypto.getRandomValues(new Uint8Array(16));
+  // 96 bit IV is the recommended size for AES-GCM
+  const iv = crypto.getRandomValues(new Uint8Array(12));
 
   const encryptedBuffer = await crypto.subtle.encrypt(
     {
@@ -85,7 +87,7 @@ export async function decrypt(
 
   const key = passwordProtection
     ? await derivePasswordKey(keyData, passwordProtection.password, fromBase58(passwordProtection.salt))
-    : await crypto.subtle.importKey("raw", keyData, { name: algorithm, length: 128 }, false, ["decrypt"]);
+    : await crypto.subtle.importKey("raw", keyData, { name: algorithm }, false, ["decrypt"]);
 
   const decrypted = await crypto.subtle.decrypt(
     {

@@ -8,7 +8,7 @@ import { decodeCompositeKey } from "pkg/encoding";
 import { decrypt } from "pkg/encryption";
 import Link from "next/link";
 import { ErrorMessage } from "@components/error";
-import { PASSWORD_KEY_VERSION } from "pkg/constants";
+import { PASSWORD_KEY_VERSIONS } from "pkg/constants";
 
 type Loaded = {
   compositeKey: string;
@@ -20,7 +20,7 @@ type Loaded = {
 
 function isPasswordLink(compositeKey: string): boolean {
   try {
-    return decodeCompositeKey(compositeKey).version === PASSWORD_KEY_VERSION;
+    return PASSWORD_KEY_VERSIONS.includes(decodeCompositeKey(compositeKey).version);
   } catch {
     return false;
   }
@@ -67,7 +67,7 @@ export default function Unseal() {
       }
       setRemainingReads(json.remainingReads);
 
-      if (version === PASSWORD_KEY_VERSION && !json.salt) {
+      if (PASSWORD_KEY_VERSIONS.includes(version) && !json.salt) {
         throw new Error("Password protection data is missing for this document.");
       }
       if (json.salt && !password) {

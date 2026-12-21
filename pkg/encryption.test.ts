@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "@jest/globals";
 import { decrypt, encrypt } from "./encryption";
 import crypto from "node:crypto";
-import { toBase58 } from "../util/base58";
+import { fromBase58, toBase58 } from "../util/base58";
 
 beforeAll(() => {
   global.crypto = crypto.webcrypto;
@@ -28,7 +28,7 @@ describe("password protection", () => {
     const text = "DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres";
     const { encrypted, key, iv, salt } = await encrypt(text, "correct horse");
     expect(salt).toBeDefined();
-    const params = [toBase58(encrypted), key, toBase58(iv), 3] as const;
+    const params = [toBase58(encrypted), key, toBase58(iv), 5] as const;
 
     expect(await decrypt(...params, { password: "correct horse", salt: toBase58(salt!) })).toEqual(text);
     await expect(decrypt(...params, { password: "wrong", salt: toBase58(salt!) })).rejects.toThrow();
@@ -40,4 +40,36 @@ describe("password protection", () => {
     const { salt } = await encrypt("hello");
     expect(salt).toBeUndefined();
   });
+});
+
+describe("aes-256", () => {
+  it("uses 256 bit keys and 96 bit IVs", async () => {
+    const { key, iv } = await encrypt("hello");
+    expect(key.length).toEqual(32);
+    expect(iv.length).toEqual(12);
+  });
+});
+
+describe("backwards compatibility", () => {
+  // produced by the previous AES-128 implementation
+  it("decrypts version 2 links", async () => {
+    const decrypted = await decrypt(
+      "GGfwgui6YAW29BK8stHWgB7Lh1jreLsfcKwVgkEPbMGP",
+      fromBase58("QvWeodppo5cGoRAtwxwgtu"),
+      "KLraUfkfbyYDB2JwuYgaZW",
+      2,
+    );
+    expect(decrypted).toEqual("legacy-v2-secret");
+  });
+
+  it("decrypts version 3 password links", async () => {
+    const decrypted = await decrypt(
+      "F5s4nCN7f3Jm1YaKsoVqJMzQ9Q4LM2Agye4Fh99mNknd",
+      fromBase58("4NUi7AT6UWbKYagPcSetc9"),
+      "PTqp6Sy6iXsGAGyeFKP4yR",
+      3,
+      { password: "legacy-pass", salt: "EnANXowGrPy9kVXB6SPTfj" },
+    );
+    expect(decrypted).toEqual("legacy-v3-secret");
+  }, 30_000);
 });

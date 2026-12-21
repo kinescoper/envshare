@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Redis } from "@upstash/redis";
 import { z } from "zod";
+import { consumeRead } from "pkg/consume";
 
 const responseValidation = z.union([
   z.object({
@@ -27,26 +28,17 @@ export default async function handler(req: NextRequest): Promise<NextResponse> {
 
     const redisKey = ["envshare", id].join(":");
 
-    const [data, _] = await Promise.all([
-      await redis.hgetall<{ secret: string; remainingReads: number | null }>(redisKey),
-      await redis.incr("envshare:metrics:reads"),
+    const [res, _] = await Promise.all([
+      consumeRead(redis, redisKey, ["secret"] as const),
+      redis.incr("envshare:metrics:reads"),
     ]);
 
-    if (!data) {
+    if (!res || res.data.secret === null) {
       return NextResponse.json({ error: "Not Found" }, { status: 404 });
     }
-    if (data.remainingReads !== null && data.remainingReads < 1) {
-      await redis.del(redisKey);
-      return NextResponse.json({ error: "Not Found" }, { status: 404 });
-    }
+    const { remainingReads } = res;
 
-    let remainingReads: number | null = null;
-    if (data.remainingReads !== null) {
-      // Decrement the number of reads and return the remaining reads
-      remainingReads = await redis.hincrby(redisKey, "remainingReads", -1);
-    }
-
-    return NextResponse.json({ data: { secret: data.secret, remainingReads: remainingReads ?? undefined } });
+    return NextResponse.json({ data: { secret: res.data.secret, remainingReads: remainingReads ?? undefined } });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

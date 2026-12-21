@@ -29,16 +29,20 @@ export default function Home() {
 
       const { encrypted, iv, key, salt } = await encrypt(text, password || undefined);
 
-      const { id } = (await fetch("/api/v1/store", {
+      const res = await fetch("/api/v1/store", {
         method: "POST",
         body: JSON.stringify({
-          ttl: ttl * ttlMultiplier,
+          ttl: Math.round(ttl * ttlMultiplier),
           reads,
           encrypted: toBase58(encrypted),
           iv: toBase58(iv),
           salt: salt ? toBase58(salt) : undefined,
         }),
-      }).then((r) => r.json())) as { id: string };
+      });
+      if (!res.ok) {
+        throw new Error(await res.text());
+      }
+      const { id } = (await res.json()) as { id: string };
 
       const compositeKey = encodeCompositeKey(salt ? PASSWORD_KEY_VERSION : LATEST_KEY_VERSION, id, key);
 

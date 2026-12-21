@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Redis } from "@upstash/redis";
+import { consumeRead } from "pkg/consume";
 
 const redis = Redis.fromEnv();
 export default async function handler(req: NextRequest) {
@@ -10,25 +11,20 @@ export default async function handler(req: NextRequest) {
   }
   const key = ["envshare", id].join(":");
 
-  const [data, _] = await Promise.all([
-    await redis.hgetall<{ encrypted: string; remainingReads: number | null; iv: string; salt?: string }>(key),
-    await redis.incr("envshare:metrics:reads"),
+  const [res, _] = await Promise.all([
+    consumeRead(redis, key, ["encrypted", "iv", "salt"] as const),
+    redis.incr("envshare:metrics:reads"),
   ]);
-  if (!data) {
-    return new NextResponse("Not Found", { status: 404 });
-  }
-  if (data.remainingReads !== null && data.remainingReads < 1) {
-    await redis.del(key);
+  if (!res) {
     return new NextResponse("Not Found", { status: 404 });
   }
 
-  let remainingReads: number | null = null;
-  if (data.remainingReads !== null) {
-    // Decrement the number of reads and return the remaining reads
-    remainingReads = await redis.hincrby(key, "remainingReads", -1);
-  }
-
-  return NextResponse.json({ iv: data.iv, encrypted: data.encrypted, remainingReads, salt: data.salt ?? null });
+  return NextResponse.json({
+    iv: res.data.iv,
+    encrypted: res.data.encrypted,
+    remainingReads: res.remainingReads,
+    salt: res.data.salt,
+  });
 }
 
 export const config = {
