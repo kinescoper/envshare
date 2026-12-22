@@ -8,6 +8,7 @@ import { decodeCompositeKey } from "pkg/encoding";
 import { decrypt } from "pkg/encryption";
 import Link from "next/link";
 import { ErrorMessage } from "@components/error";
+import { PasswordInput } from "@components/password-input";
 import { PASSWORD_KEY_VERSIONS } from "pkg/constants";
 
 type Loaded = {
@@ -184,22 +185,7 @@ export default function Unseal() {
             />
           </div>
 
-          {passwordRequired ? (
-            <div className="px-3 py-2 mt-4 border rounded border-zinc-600 focus-within:border-zinc-100/80 focus-within:ring-0 ">
-              <label htmlFor="password" className="block text-xs font-medium text-zinc-100">
-                PASSWORD
-              </label>
-              <input
-                type="password"
-                name="password"
-                id="password"
-                autoComplete="off"
-                className="w-full p-0 text-base bg-transparent border-0 appearance-none text-zinc-100 placeholder-zinc-500 focus:ring-0 sm:text-sm"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-          ) : null}
+          {passwordRequired ? <PasswordInput label="PASSWORD" value={password} onChange={setPassword} /> : null}
 
           <button
             type="submit"

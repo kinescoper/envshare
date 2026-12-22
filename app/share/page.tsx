@@ -5,6 +5,7 @@ import { Cog6ToothIcon, ClipboardDocumentIcon, ClipboardDocumentCheckIcon } from
 import { Title } from "@components/title";
 import { encrypt } from "pkg/encryption";
 import { ErrorMessage } from "@components/error";
+import { CopyPasswordButton, PasswordInput } from "@components/password-input";
 import { encodeCompositeKey } from "pkg/encoding";
 import { LATEST_KEY_VERSION, PASSWORD_KEY_VERSION } from "pkg/constants";
 
@@ -67,9 +68,10 @@ export default function Home() {
         <div className="flex flex-col items-center justify-center w-full h-full mt-8 md:mt-16 xl:mt-32">
           <Title>Share this link with others</Title>
           {password ? (
-            <p className="mt-4 text-sm text-center text-zinc-400">
-              This secret is password protected. Share the password separately, it is not part of the link.
-            </p>
+            <div className="flex items-center justify-center gap-2 mt-4 text-sm text-center text-zinc-400">
+              <p>This secret is password protected. Share the password separately, it is not part of the link.</p>
+              <CopyPasswordButton password={password} />
+            </div>
           ) : null}
           <div className="relative flex items-stretch flex-grow mt-16 focus-within:z-10">
             <pre className="px-4 py-3 font-mono text-center bg-transparent border rounded border-zinc-600 focus:border-zinc-100/80 focus:ring-0 sm:text-sm text-zinc-100">
@@ -199,20 +201,7 @@ export default function Home() {
               </div>
             </div>
           </div>
-          <div className="w-full h-16 px-3 py-2 mt-4 duration-150 border rounded hover:border-zinc-100/80 border-zinc-600 focus-within:border-zinc-100/80 focus-within:ring-0 ">
-            <label htmlFor="password" className="block text-xs font-medium text-zinc-100">
-              PASSWORD (OPTIONAL)
-            </label>
-            <input
-              type="password"
-              name="password"
-              id="password"
-              autoComplete="new-password"
-              className="w-full p-0 text-base bg-transparent border-0 appearance-none text-zinc-100 placeholder-zinc-500 focus:ring-0 sm:text-sm"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
+          <PasswordInput label="PASSWORD (OPTIONAL)" value={password} onChange={setPassword} isNew />
           <button
             type="submit"
             disabled={loading || text.length <= 0}
